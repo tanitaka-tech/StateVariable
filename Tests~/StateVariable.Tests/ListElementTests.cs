@@ -47,6 +47,19 @@ public class ListElementTests
     }
 
     [Fact]
+    public void SelectorMayAddTheMissingKey()
+    {
+        var state = new ObservableListState<char, string>((key, item) => key == item[0]);
+        state.SetElementWithPrevious('a', previous =>
+        {
+            Assert.False(previous.hasPreviousValue);
+            state.Add('a', "a1");
+            return "a2";
+        });
+        Assert.Equal(new[] { "a2" }, state.ReadAllElements());
+    }
+
+    [Fact]
     public void IndexedSetKeepsEqualEarlierElement()
     {
         var state = new ObservableSimpleListState<string>();

@@ -115,12 +115,20 @@ namespace TanitakaTech.StateVariable.StateCollections
 
         public void SetElementWithPrevious(TKey id, Func<(bool hasPreviousValue, TValue previousElement), TValue> newElementSelector)
         {
+            int count;
+            int index;
+            TValue previous;
             lock (ObservableList.SyncRoot)
             {
-                var index = FindIndex(id, out var previous);
-                var value = newElementSelector((index >= 0, previous));
-                // The selector may have moved or removed the original match.
-                if (index >= 0 && (index >= ObservableList.Count || !ElementSelector(id, ObservableList[index])))
+                count = ObservableList.Count;
+                index = FindIndex(id, out previous);
+            }
+
+            var value = newElementSelector((index >= 0, previous));
+            lock (ObservableList.SyncRoot)
+            {
+                // The selector may add, move or remove entries before committing the result.
+                if (ObservableList.Count != count || (index >= 0 && !ElementSelector(id, ObservableList[index])))
                 {
                     index = FindIndex(id, out _);
                 }
