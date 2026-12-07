@@ -12,6 +12,8 @@ namespace TanitakaTech.StateVariable.StateCollections
     {
         private readonly ObservableDictionary<TKey, TValue> _observableDictionary;
 
+        private readonly IEqualityComparer<TKey> _keyComparer;
+
         public ObservableDictionaryState() : this(new ObservableCollections.ObservableDictionary<TKey, TValue>())
         {
         }
@@ -19,8 +21,16 @@ namespace TanitakaTech.StateVariable.StateCollections
         public ObservableDictionaryState(ObservableCollections.ObservableDictionary<TKey, TValue> observableDictionary)
         {
             _observableDictionary = observableDictionary;
+            _keyComparer = EqualityComparer<TKey>.Default;
         }
         
+        /// <summary>Pass the same comparer used to construct the backing dictionary.</summary>
+        public ObservableDictionaryState(ObservableDictionary<TKey, TValue> observableDictionary, IEqualityComparer<TKey> keyComparer)
+            : this(observableDictionary)
+        {
+            _keyComparer = keyComparer ?? EqualityComparer<TKey>.Default;
+        }
+
         public Observable<CollectionAddEvent<TValue>> ObserveAdd()
         {
             return _observableDictionary.ObserveAdd()
@@ -58,15 +68,15 @@ namespace TanitakaTech.StateVariable.StateCollections
         public Observable<TValue> ObserveElement(TKey id)
         {
             var replaceObservable = _observableDictionary.ObserveReplace()
-                .Where(e => e.NewValue.Key.Equals(id))
+                .Where(e => _keyComparer.Equals(e.NewValue.Key, id))
                 .Select(e => e.NewValue.Value);
             var resetObservable = _observableDictionary.ObserveReset()
                 .Select(_ => (TValue)default);
             var addObservable = _observableDictionary.ObserveAdd()
-                .Where(e => e.Value.Key.Equals(id))
+                .Where(e => _keyComparer.Equals(e.Value.Key, id))
                 .Select(e => e.Value.Value);
             var removeObservable = _observableDictionary.ObserveRemove()
-                .Where(e => e.Value.Key.Equals(id))
+                .Where(e => _keyComparer.Equals(e.Value.Key, id))
                 .Select(_ => (TValue)default);
             
             return Observable.Merge(replaceObservable, resetObservable, addObservable, removeObservable)
