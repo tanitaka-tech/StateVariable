@@ -90,9 +90,7 @@ namespace TanitakaTech.StateVariable.StateCollections
             bool isExist = _observableList.Count > id;
             if (isExist)
             {
-                var alreadyElement = _observableList[id];
-                var index = _observableList.IndexOf(alreadyElement);
-                _observableList[index] = newElement;
+                _observableList[id] = newElement;
             }
             else
             {

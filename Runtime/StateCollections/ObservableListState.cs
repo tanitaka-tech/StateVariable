@@ -75,16 +75,31 @@ namespace TanitakaTech.StateVariable.StateCollections
 
         public TValue ReadElement(TKey id)
         {
-            return ObservableList.FirstOrDefault(e => ElementSelector(id, e));
+            FindIndex(id, out var element);
+            return element;
         }
 
         public ElementReadResult TryReadElement(TKey id, out TValue element1)
         {
-            element1 = ReadElement(id);
-            return element1 != null ? ElementReadResult.Success : ElementReadResult.NotFound;
+            return FindIndex(id, out element1) >= 0 ? ElementReadResult.Success : ElementReadResult.NotFound;
         }
 
-        
+        private int FindIndex(TKey id, out TValue value)
+        {
+            int index = 0;
+            foreach (var item in ObservableList)
+            {
+                if (ElementSelector(id, item))
+                {
+                    value = item;
+                    return index;
+                }
+                index++;
+            }
+            value = default;
+            return -1;
+        }
+
         public IEnumerable<TValue> ReadAllElements()
         {
             return ObservableList;
@@ -92,33 +107,44 @@ namespace TanitakaTech.StateVariable.StateCollections
 
         public void SetElement(TKey id, TValue newElement)
         {
-            var alreadyElement = ObservableList.FirstOrDefault(e => ElementSelector(id, e));
-            bool isExist = alreadyElement != null;
-            if (isExist)
+            lock (ObservableList.SyncRoot)
             {
-                var index = ObservableList.IndexOf(alreadyElement);
-                ObservableList[index] = newElement;
-            }
-            else
-            {
-                ObservableList.Add(newElement);
+                SetAt(FindIndex(id, out _), newElement);
             }
         }
 
         public void SetElementWithPrevious(TKey id, Func<(bool hasPreviousValue, TValue previousElement), TValue> newElementSelector)
         {
-            var alreadyElement = ObservableList.FirstOrDefault(e => ElementSelector(id, e));
-            bool isExist = alreadyElement != null;
-            var previous = isExist ? alreadyElement : default;
-            var newElement = newElementSelector((isExist, previous));
-            if (isExist)
+            int count;
+            int index;
+            TValue previous;
+            lock (ObservableList.SyncRoot)
             {
-                var index = ObservableList.IndexOf(alreadyElement);
-                ObservableList[index] = newElement;
+                count = ObservableList.Count;
+                index = FindIndex(id, out previous);
+            }
+
+            var value = newElementSelector((index >= 0, previous));
+            lock (ObservableList.SyncRoot)
+            {
+                // The selector may add, move or remove entries before committing the result.
+                if (ObservableList.Count != count || (index >= 0 && !ElementSelector(id, ObservableList[index])))
+                {
+                    index = FindIndex(id, out _);
+                }
+                SetAt(index, value);
+            }
+        }
+
+        private void SetAt(int index, TValue value)
+        {
+            if (index < 0)
+            {
+                ObservableList.Add(value);
             }
             else
             {
-                ObservableList.Add(newElement);
+                ObservableList[index] = value;
             }
         }
 
@@ -129,10 +155,13 @@ namespace TanitakaTech.StateVariable.StateCollections
 
         public void Remove(TKey id)
         {
-            var alreadyElement = ObservableList.FirstOrDefault(e => ElementSelector(id, e));
-            if (alreadyElement != null)
+            lock (ObservableList.SyncRoot)
             {
-                ObservableList.Remove(alreadyElement);
+                var index = FindIndex(id, out _);
+                if (index >= 0)
+                {
+                    ObservableList.RemoveAt(index);
+                }
             }
         }
 
